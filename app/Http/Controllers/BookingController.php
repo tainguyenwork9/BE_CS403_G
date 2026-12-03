@@ -13,10 +13,7 @@ use Illuminate\Support\Str;
 
 class BookingController extends Controller
 {
-    private const BANK_CODE = 'vcb';
-    private const ACCOUNT_NUMBER = '9813002890';
-    private const ACCOUNT_NAME = 'NGUYEN LE MINH TUAN';
-    private const PAYMENT_TIMEOUT_MINUTES = 15;
+    private const PAYMENT_TIMEOUT_MINUTES = 5;
 
     private const ACTIVE_HOLD_STATUSES = [
         'PENDING_PAYMENT',
@@ -72,7 +69,7 @@ class BookingController extends Controller
     {
         $taiKhoan = $request->user();
 
-        // Kiểm tra điều kiện KYC cho khách hàng trước khi đặt xe (PB08)
+        // Kiểm tra hồ sơ xác thực thủ công của khách hàng đã được nhân viên duyệt hay chưa (PB08)
         if ($taiKhoan->vaiTro === 'khach_hang') {
             $khachHang = KhachHang::where('maTaiKhoan', $taiKhoan->maTaiKhoan)->first();
             $hoSo = $khachHang
@@ -81,15 +78,15 @@ class BookingController extends Controller
                     ->first()
                 : null;
 
-            $kycStatus = strtolower(trim((string) ($hoSo->trangThai ?? '')));
-            if (! $khachHang || ! $hoSo || ! in_array($kycStatus, ['da_duyet', 'approved'], true)) {
+            $trangThaiHoSo = strtolower(trim((string) ($hoSo->trangThai ?? '')));
+            if (! $khachHang || ! $hoSo || ! in_array($trangThaiHoSo, ['da_duyet', 'approved'], true)) {
                 return response()->json([
                     'status' => 0,
                     'data' => [
-                        'kyc_required' => true,
-                        'kyc_status' => $hoSo?->trangThai ?? 'chua_gui',
+                        'verification_required' => true,
+                        'verification_status' => $hoSo?->trangThai ?? 'chua_gui',
                     ],
-                    'message' => 'Tài khoản chưa hoàn tất xác thực CCCD/GPLX hoặc hồ sơ chưa được duyệt. Vui lòng hoàn tất xác thực trước khi đặt xe.',
+                    'message' => 'Tài khoản chưa hoàn tất xác thực CCCD/GPLX hoặc hồ sơ chưa được nhân viên duyệt. Vui lòng hoàn tất xác thực trước khi đặt xe.',
                 ], 403);
             }
         }
@@ -170,7 +167,7 @@ class BookingController extends Controller
             ]);
 
             Booking::where('id', $booking->id)->update([
-                'transfer_code' => 'THUEXE_' . $booking->id,
+                'transfer_code' => 'THUEXE' . $booking->id,
             ]);
 
             $createdRow = $this->findJoinedBooking($booking->id);
@@ -575,16 +572,20 @@ class BookingController extends Controller
 
     private function formatBookingRow(Booking $row): array
     {
+        $bankCode = (string) config('services.sepay.bank_code', 'MBBank');
+        $accountNumber = (string) config('services.sepay.account_number', '6352083860228');
+        $accountName = (string) config('services.sepay.account_name', 'NGUYEN LE MINH TUAN');
+
         $amount = (int) round((float) $row->total_amount);
         $description = $row->transfer_code;
 
         $qrUrl = sprintf(
-            'https://img.vietqr.io/image/%s-%s-compact2.svg?amount=%s&addInfo=%s&accountName=%s',
-            self::BANK_CODE,
-            self::ACCOUNT_NUMBER,
+            'https://vietqr.app/img?bank=%s&acc=%s&template=compact&amount=%s&des=%s&showinfo=true&holder=%s',
+            rawurlencode($bankCode),
+            rawurlencode($accountNumber),
             rawurlencode((string) $amount),
             rawurlencode($description),
-            rawurlencode(self::ACCOUNT_NAME)
+            rawurlencode($accountName)
         );
 
         $remainingSeconds = 0;
@@ -618,9 +619,9 @@ class BookingController extends Controller
                 'hinhAnh' => $row->xe_hinhAnh,
             ] : null,
             'payment_info' => [
-                'bank_code' => strtoupper(self::BANK_CODE),
-                'account_number' => self::ACCOUNT_NUMBER,
-                'account_name' => self::ACCOUNT_NAME,
+                'bank_code' => $bankCode,
+                'account_number' => $accountNumber,
+                'account_name' => $accountName,
                 'amount' => $amount,
                 'description' => $description,
                 'qr_url' => $qrUrl,

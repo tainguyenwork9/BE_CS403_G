@@ -9,10 +9,6 @@ use Illuminate\Support\Facades\DB;
 
 class StaffBookingController extends Controller
 {
-    private const BANK_CODE = 'vcb';
-    private const ACCOUNT_NUMBER = '9813002890';
-    private const ACCOUNT_NAME = 'NGUYEN LE MINH TUAN';
-
     private const ALLOWED_STATUSES = [
         'PENDING_PAYMENT',
         'PAID',
@@ -279,16 +275,20 @@ class StaffBookingController extends Controller
 
     private function formatStaffRow(Booking $row): array
     {
+        $bankCode = (string) config('services.sepay.bank_code', 'MBBank');
+        $accountNumber = (string) config('services.sepay.account_number', '6352083860228');
+        $accountName = (string) config('services.sepay.account_name', 'NGUYEN LE MINH TUAN');
+
         $amount = (int) round((float) $row->total_amount);
         $description = $row->transfer_code;
 
         $qrUrl = sprintf(
-            'https://img.vietqr.io/image/%s-%s-compact2.svg?amount=%s&addInfo=%s&accountName=%s',
-            self::BANK_CODE,
-            self::ACCOUNT_NUMBER,
+            'https://vietqr.app/img?bank=%s&acc=%s&template=compact&amount=%s&des=%s&showinfo=true&holder=%s',
+            rawurlencode($bankCode),
+            rawurlencode($accountNumber),
             rawurlencode((string) $amount),
             rawurlencode($description),
-            rawurlencode(self::ACCOUNT_NAME)
+            rawurlencode($accountName)
         );
 
         $remainingSeconds = 0;
@@ -329,9 +329,9 @@ class StaffBookingController extends Controller
                 'email' => $row->kh_email,
             ],
             'payment_info' => [
-                'bank_code' => strtoupper(self::BANK_CODE),
-                'account_number' => self::ACCOUNT_NUMBER,
-                'account_name' => self::ACCOUNT_NAME,
+                'bank_code' => $bankCode,
+                'account_number' => $accountNumber,
+                'account_name' => $accountName,
                 'amount' => $amount,
                 'description' => $description,
                 'qr_url' => $qrUrl,

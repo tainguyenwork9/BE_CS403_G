@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'sepay' => [
+        'api_token' => env('SEPAY_API_TOKEN', ''),
+        'account_number' => env('SEPAY_ACCOUNT_NUMBER', '6352083860228'),
+        'bank_code' => env('SEPAY_BANK_CODE', 'MBBank'),
+        'account_name' => env('SEPAY_ACCOUNT_NAME', 'NGUYEN LE MINH TUAN'),
+    ],
+
 ];

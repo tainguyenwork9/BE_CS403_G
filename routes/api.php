@@ -15,8 +15,9 @@ Route::post('/login', [AuthController::class, 'login']);
 Route::get('/vehicles', [VehicleController::class, 'index']);
 Route::get('/vehicles/{maXe}', [VehicleController::class, 'show']);
 
-// Endpoint kiểm tra trạng thái đơn và Webhook xử lý biến động số dư VietQR
+// Endpoint kiểm tra trạng thái đơn, xác thực giao dịch SePay và Webhook VietQR
 Route::get('/bookings/{id}/status', [BookingController::class, 'status']);
+Route::post('/bookings/{id}/verify-payment', [PaymentController::class, 'verifyPayment']);
 Route::post('/payments/webhook', [PaymentController::class, 'webhook']);
 
 Route::middleware('auth:sanctum')->group(function () {

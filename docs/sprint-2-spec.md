@@ -8,7 +8,7 @@ Hoàn thiện trọn vẹn luồng Đặt xe -> Thanh toán QR tự động -> Q
 ## Chi tiết từng Product Backlog Item
 
 ### PB08: Đặt xe (Khách hàng đã xác thực)
-- **Điều kiện tiên quyết (Ràng buộc KYC):**
+- **Điều kiện tiên quyết (Ràng buộc duyệt hồ sơ thủ công):**
   - Khách hàng (`vaiTro = khach_hang`) bắt buộc phải có bản ghi `KhachHang` và `HoSoXacThuc` ở trạng thái đã duyệt (`trangThai` là `'da_duyet'` hoặc `'approved'`). Nếu chưa xác thực, trả về lỗi `403` với thông báo yêu cầu hoàn tất xác thực CCCD/GPLX trước khi đặt xe.
 - **Kiểm tra khả dụng & Tính tiền:**
   - Kiểm tra `Xe.tinhTrang == 'san_sang'` VÀ không có đơn `Booking` nào trùng khoảng `[start_date, end_date]` ở các trạng thái đang giữ xe (`PENDING_PAYMENT`, `PAID`, `CONFIRMED`, `IN_PROGRESS`).

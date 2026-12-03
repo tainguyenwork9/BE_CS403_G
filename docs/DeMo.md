@@ -17,7 +17,7 @@ composer install
 cp .env.example .env
 php artisan key:generate
 
-# Chạy migration và nạp dữ liệu mẫu (Tài khoản, Hồ sơ KYC, Đội xe)
+# Chạy migration và nạp dữ liệu mẫu (Tài khoản, Hồ sơ xác thực, Đội xe)
 php artisan migrate --seed
 
 # Tạo liên kết thư mục public/storage để hiển thị ảnh CCCD/GPLX khi khách tự upload mới
@@ -44,7 +44,7 @@ npm run dev
 
 ### 1.3. Lưu ý môi trường quan trọng để KHÔNG bị lỗi khi lên thuyết trình
 1. **Đúng cổng Backend `127.0.0.1:8000`:** Toàn bộ các trang Vue gọi trực tiếp tới `http://127.0.0.1:8000/api/...`, vì vậy không đổi sang cổng khác (như `8001` hay `localhost` của Apache/XAMPP).
-2. **Kết nối Internet:** Máy thuyết trình cần có mạng Internet (Wi-Fi / 4G) để trình duyệt tải ảnh mã QR động trực tiếp từ `https://img.vietqr.io/...` và ảnh xe minh họa từ Unsplash.
+2. **Kết nối Internet:** Máy thuyết trình cần có mạng Internet (Wi-Fi / 4G) để trình duyệt tải ảnh mã QR động từ `https://vietqr.app/img?...` và Backend kết nối tới API lịch sử giao dịch SePay (`https://my.sepay.vn/userapi/transactions/list`).
 3. **Cơ chế tự làm sạch phiên đăng nhập:** Mỗi lần bật lại `npm run dev` hoặc mở tab mới, hệ thống tự động đăng xuất các phiên cũ (nếu không tích *"Ghi nhớ đăng nhập"*) để trang chủ luôn bắt đầu sạch sẽ ở trạng thái Khách vãng lai.
 4. **Mẹo chuẩn bị 2 cửa sổ trình duyệt:** Mở sẵn **1 cửa sổ thường** (dành cho Khách hàng) và **1 cửa sổ Ẩn danh / Incognito** (đăng nhập sẵn Nhân viên vận hành `nhanvien01`) để chuyển qua lại mượt mà trong lúc thuyết trình mà không tốn thời gian đăng xuất/đăng nhập nhiều lần.
 5. **Reset sạch dữ liệu trước buổi chấm (nếu đã test thử nhiều đơn rác):**
@@ -59,13 +59,13 @@ npm run dev
 
 ### 2.1. Danh sách tài khoản theo từng vai trò
 
-| Vai trò & Tình trạng KYC | Tên đăng nhập (`tenDangNhap`) | Mật khẩu (`matKhau`) | Họ tên | Mục đích sử dụng khi Demo |
+| Vai trò & Tình trạng hồ sơ | Tên đăng nhập (`tenDangNhap`) | Mật khẩu (`matKhau`) | Họ tên | Mục đích sử dụng khi Demo |
 |---|---|---|---|---|
-| **Khách hàng (Đã duyệt KYC)** | `khach01` | `Khach@123` | Phạm Minh Khách | **Tài khoản chính** để demo Đặt xe, Thanh toán QR, Hủy đơn, Lịch sử & Thuê lại ngay lập tức. |
-| **Khách hàng (Đã duyệt KYC - Dự phòng)** | `khach004` | `Khach@004` | Khách hàng 004 | Dùng để test đặt trùng lịch xe hoặc dự phòng cho `khach01`. |
-| **Khách hàng (Chờ duyệt KYC)** | `khach02` | `Khach@456` | Lê Thị Hồng | Demo bị chặn `403` khi cố đặt xe lúc chưa duyệt KYC -> sau đó qua Nhân viên bấm duyệt -> đặt xe thành công. |
-| **Khách hàng (Bị từ chối KYC)** | `khach005` | `Khach@005` | Khách hàng 005 | Demo trạng thái hồ sơ bị từ chối cần cập nhật/gửi lại giấy tờ. |
-| **Nhân viên vận hành** | `nhanvien01` | `NhanVien@123` | Trần Thị Nhân Viên | Duyệt hồ sơ KYC (`/kiem-tra-ho-so`) & Quản lý toàn bộ đơn đặt xe (`/quan-ly-don-hang`). |
+| **Khách hàng (Đã duyệt hồ sơ)** | `khach01` | `Khach@123` | Phạm Minh Khách | **Tài khoản chính** để demo Đặt xe, Thanh toán QR, Hủy đơn, Lịch sử & Thuê lại ngay lập tức. |
+| **Khách hàng (Đã duyệt hồ sơ - Dự phòng)** | `khach004` | `Khach@004` | Khách hàng 004 | Dùng để test đặt trùng lịch xe hoặc dự phòng cho `khach01`. |
+| **Khách hàng (Chờ duyệt hồ sơ)** | `khach02` | `Khach@456` | Lê Thị Hồng | Demo bị chặn `403` khi cố đặt xe lúc chưa được nhân viên duyệt hồ sơ -> sau đó qua Nhân viên duyệt thủ công -> đặt xe thành công. |
+| **Khách hàng (Hồ sơ bị từ chối)** | `khach005` | `Khach@005` | Khách hàng 005 | Demo trạng thái hồ sơ bị từ chối cần cập nhật/gửi lại giấy tờ. |
+| **Nhân viên vận hành** | `nhanvien01` | `NhanVien@123` | Trần Thị Nhân Viên | Duyệt hồ sơ thủ công (`/kiem-tra-ho-so`) & Quản lý toàn bộ đơn đặt xe (`/quan-ly-don-hang`). |
 | **Quản trị viên (Admin)** | `admin01` | `Admin@123` | Nguyễn Văn Quản Trị | Toàn quyền Nhân viên + Xem Dashboard Thống kê hệ thống (`/thong-ke`). |
 
 ### 2.2. Danh sách đội xe mẫu trong Database
@@ -83,17 +83,17 @@ npm run dev
 
 ## 3. Kịch bản Demo từng bước (Walkthrough 7–10 phút)
 
-### Bước 1: Luồng Khách vãng lai & Ràng buộc KYC trước khi đặt xe (1.5 phút)
+### Bước 1: Luồng Khách vãng lai & Ràng buộc xác thực hồ sơ thủ công trước khi đặt xe (1.5 phút)
 1. Mở `http://localhost:5173`: giới thiệu nhanh Trang chủ, Navbar chưa đăng nhập và danh sách xe sẵn sàng.
 2. Vào menu **Xe thuê** (`/tim-kiem-xe`): thử bộ lọc theo **Loại xe** (*Xe tay ga*), **Hãng xe** (*Honda*), kéo thanh trượt **Giá thuê tối đa** và sắp xếp giá tăng/giảm.
-3. Bấm **Đăng nhập** (`/dang-nhap`), đăng nhập bằng tài khoản **chưa duyệt KYC**: `khach02` / `Khach@456`.
+3. Bấm **Đăng nhập** (`/dang-nhap`), đăng nhập bằng tài khoản **chưa được duyệt hồ sơ**: `khach02` / `Khach@456`.
    - Mở trang **Hồ sơ** (`/ho-so-ca-nhan`) chỉ cho giảng viên thấy badge trạng thái đang là **`Chờ duyệt`** kèm thông tin CCCD/GPLX (có thể sửa thử địa chỉ hoặc chọn ảnh mới và bấm **Lưu hồ sơ**).
 4. Quay lại chọn xe `Honda Vision (MX001)` -> bấm **Tạo yêu cầu thuê xe**:
-   - Hệ thống lập tức chặn với mã `403` và hiển thị khung cảnh báo màu vàng **"Yêu cầu xác thực CCCD / GPLX"** kèm nút dẫn thẳng về trang Hồ sơ cá nhân (chứng minh ràng buộc KYC của **PB08**).
+   - Hệ thống lập tức chặn với mã `403` và hiển thị khung cảnh báo màu vàng **"Yêu cầu xác thực CCCD / GPLX"** kèm nút dẫn thẳng về trang Hồ sơ cá nhân (chứng minh ràng buộc phải được nhân viên duyệt hồ sơ trước của **PB08**).
 
 ---
 
-### Bước 2: Luồng Nhân viên vận hành duyệt hồ sơ KYC (1 phút)
+### Bước 2: Luồng Nhân viên vận hành duyệt hồ sơ thủ công (1 phút)
 1. Chuyển sang cửa sổ trình duyệt thứ 2 (Ẩn danh), đăng nhập tài khoản Nhân viên: `nhanvien01` / `NhanVien@123`.
 2. Trên Navbar của Nhân viên, vào mục **Duyệt hồ sơ** (`/kiem-tra-ho-so`):
    - Giới thiệu 3 thẻ thống kê (*Tổng hồ sơ*, *Chờ duyệt*, *Đã xử lý*), lọc tab **Chờ duyệt** để thấy hồ sơ của **Lê Thị Hồng (`khach02`)**.
@@ -109,13 +109,12 @@ npm run dev
      - Tích chọn thêm **Gói bảo hiểm chuyến đi toàn diện (+30.000đ)**.
      - Chỉ rõ bảng tính tiền tự động làm tròn theo 24 giờ: `2 ngày x 120.000đ + 30.000đ = 270.000đ`.
      - Bấm **Tạo yêu cầu thuê xe** -> chuyển sang màn hình Thanh toán QR (`/thanh-toan/{id}`).
-2. **Thanh toán VietQR & Giả lập Webhook (`PB09`):**
+2. **Thanh toán VietQR & Xác thực lịch sử giao dịch SePay (`PB09`):**
    - Giới thiệu trên màn hình:
-     - Ảnh **VietQR động** (Ngân hàng Vietcombank, STK `9813002890`, tự nhúng sẵn đúng số tiền `270.000đ` và nội dung bắt buộc `THUEXE_{id}`).
+     - Ảnh **VietQR động (`vietqr.app`)** (Ngân hàng **MBBank**, STK `6352083860228`, chủ TK `NGUYEN LE MINH TUAN`, tự nhúng sẵn số tiền và nội dung bắt buộc `THUEXE{id}`).
      - Nút **Copy** nhanh STK / Số tiền / Nội dung chuyển khoản.
-     - **Đồng hồ đếm ngược 15 phút** giữ xe và cơ chế **Short Polling tự động kiểm tra trạng thái đơn mỗi 3 giây**.
-   - *(Tuỳ chọn gây ấn tượng)*: Bấm nút **"Giả lập Webhook chuyển thiếu tiền (PAYMENT_MISMATCH)"** ở cột phải -> cảnh báo vàng xuất hiện ngay lập tức báo chuyển thiếu tiền.
-   - Bấm nút xanh **"Giả lập thanh toán thành công (Test Webhook)"** ngay dưới mã QR -> hệ thống xử lý webhook tự động, chuyển đơn sang **`PAID`**, khóa xe sang `dang_thue` và tự động nhảy sang giao diện **Đặt xe thành công & Hợp đồng điện tử `#HD-{id}`**.
+     - **Đồng hồ đếm ngược 5 phút** giữ xe.
+   - Quét mã QR chuyển khoản thật trên điện thoại, sau đó bấm nút xanh **"Xác thực đã thanh toán"** ngay dưới mã QR -> Backend quét trực tiếp lịch sử giao dịch SePay, đối soát khớp mã `THUEXE{id}` và `amount_in >= total_amount`, chuyển đơn sang **`PAID`**, khóa xe sang `dang_thue` và tự động nhảy sang giao diện **Đặt xe thành công & Hợp đồng điện tử `#HD-{id}`**.
 3. **Quản lý đơn cá nhân & Chính sách Hủy đơn (`PB10`):**
    - Bấm nút **Quản lý đơn đặt xe của tôi** (`/don-dat-xe`):
      - Giới thiệu 2 Tab tách biệt: **Quản lý đơn đặt xe** (chỉ chứa đơn đang hoạt động) và **Lịch sử thuê xe** (đơn đã kết thúc), cùng 4 thẻ thống kê khớp số lượng.

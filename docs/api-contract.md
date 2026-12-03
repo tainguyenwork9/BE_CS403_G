@@ -14,12 +14,12 @@ Mọi API đều trả về định dạng JSON chuẩn:
 ## 1. Tạo đơn đặt xe (PB08)
 - **Endpoint:** `POST /api/bookings`
 - **Auth:** `Bearer Token` (`auth:sanctum`)
-- **Ràng buộc KYC:** Nếu user có `vaiTro = khach_hang`, bắt buộc đã có bản ghi `khach_hangs` và `ho_so_xac_thucs` với `trangThai` là `da_duyet` hoặc `approved`. Nếu chưa đạt -> trả về `403 Forbidden`:
+- **Ràng buộc xác thực hồ sơ thủ công:** Nếu user có `vaiTro = khach_hang`, bắt buộc đã có bản ghi `khach_hangs` và `ho_so_xac_thucs` với `trangThai` là `da_duyet` hoặc `approved` (được nhân viên duyệt thủ công). Nếu chưa đạt -> trả về `403 Forbidden`:
   ```json
   {
-    "status": false,
-    "message": "Tài khoản chưa hoàn tất xác thực CCCD/GPLX hoặc hồ sơ chưa được duyệt. Vui lòng hoàn tất xác thực trước khi đặt xe.",
-    "data": { "kyc_required": true, "kyc_status": "cho_duyet" }
+    "status": 0,
+    "message": "Tài khoản chưa hoàn tất xác thực CCCD/GPLX hoặc hồ sơ chưa được nhân viên duyệt. Vui lòng hoàn tất xác thực trước khi đặt xe.",
+    "data": { "verification_required": true, "verification_status": "cho_duyet" }
   }
   ```
 - **Request Body:**
@@ -34,28 +34,34 @@ Mọi API đều trả về định dạng JSON chuẩn:
     ]
   }
   ```
-- **Logic:** Kiểm tra `Xe.tinhTrang == 'san_sang'` và không trùng lịch với các đơn ở trạng thái `PENDING_PAYMENT`, `PAID`, `CONFIRMED`, `IN_PROGRESS`. Tính tiền theo ngày 24h (`ceil(seconds / 86400)`, tối thiểu 1 ngày) + phí `options`. Tạo đơn `PENDING_PAYMENT`, mã `THUEXE_{id}`, hạn thanh toán 15 phút, link ảnh VietQR.
-- **Responses:** `201 Created`, `403 Forbidden` (chưa KYC), `404 Not Found`, `409 Conflict` (trùng lịch/xe không sẵn sàng), `422 Unprocessable Entity`.
+- **Logic:** Kiểm tra `Xe.tinhTrang == 'san_sang'` và không trùng lịch với các đơn ở trạng thái `PENDING_PAYMENT`, `PAID`, `CONFIRMED`, `IN_PROGRESS`. Tính tiền theo ngày 24h (`ceil(seconds / 86400)`, tối thiểu 1 ngày) + phí `options`. Tạo đơn `PENDING_PAYMENT`, mã `THUEXE{id}`, hạn thanh toán **5 phút**, link ảnh QR `https://vietqr.app/img?bank=MBBank&acc=6352083860228&...`.
+- **Responses:** `200 OK`, `403 Forbidden` (chưa duyệt hồ sơ), `404 Not Found`, `409 Conflict` (trùng lịch/xe không sẵn sàng), `422 Unprocessable Entity`.
 
 ---
 
 ## 2. Kiểm tra trạng thái đơn & Thanh toán QR (PB09)
 - **Endpoint:** `GET /api/bookings/{id}/status`
 - **Auth:** Optional `Bearer Token` (nếu có token, chỉ chủ đơn hoặc `nhan_vien`/`admin` mới xem được)
-- **Logic:** Tự động chuyển `PENDING_PAYMENT` quá hạn (`expires_at < now`) sang `EXPIRED` và giải phóng xe. Trả về đầy đủ `payment_info` (VietQR `qr_url`, `bank_code`, `account_number`, `account_name`, `amount`, `description`) và `remaining_seconds`.
+- **Logic:** Tự động chuyển `PENDING_PAYMENT` quá hạn (`expires_at < now`) sang `EXPIRED` và giải phóng xe. Trả về đầy đủ `payment_info` (`bank_code: "MBBank"`, `account_number: "6352083860228"`, `account_name: "NGUYEN LE MINH TUAN"`, `amount`, `description`, `qr_url` từ `vietqr.app`) và `remaining_seconds`.
 - **Responses:** `200 OK`, `403 Forbidden`, `404 Not Found`.
 
 ---
 
-## 3. Webhook Thanh toán tự động (PB09)
-- **Endpoint:** `POST /api/payments/webhook`
-- **Auth:** Public (Webhook từ cổng thanh toán hoặc nút giả lập trên UI)
+## 3. Xác thực đã thanh toán (Quét lịch sử chuyển khoản SePay) & Webhook (PB09)
+- **Endpoint chính:** `POST /api/bookings/{id}/verify-payment`
+- **Auth:** Optional `Bearer Token`
+- **Logic:**
+  - Gọi API SePay (`GET https://my.sepay.vn/userapi/transactions/list?account_number=6352083860228`) với `SEPAY_API_TOKEN`.
+  - Quét danh sách giao dịch nhận tiền (`amount_in > 0`), kiểm tra nội dung khớp mã đơn `THUEXE{id}` và chưa bị đơn khác sử dụng (`SEPAY_{tx_id}`).
+  - Nếu `amount_in >= total_amount` -> cập nhật `Booking.status = 'PAID'`, `Xe.tinhTrang = 'dang_thue'`, lưu log vào `payment_transactions` (`status = 'SUCCESS'`).
+  - Nếu `amount_in < total_amount` -> cập nhật `PAYMENT_MISMATCH` (`422`).
+- **Endpoint phụ (Webhook đẩy tự động):** `POST /api/payments/webhook`
 - **Request Body:**
   ```json
   {
-    "bank_trans_id": "VCB_12_1732150000000",
+    "bank_trans_id": "MB_12_1732150000000",
     "amount": 350000,
-    "trans_description": "Chuyen khoan THUEXE_12",
+    "trans_description": "Chuyen khoan THUEXE12",
     "booking_id": 12
   }
   ```
