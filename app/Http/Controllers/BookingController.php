@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BienBanGiaoNhan;
 use App\Models\Booking;
+use App\Models\DanhGia;
 use App\Models\HoSoXacThuc;
 use App\Models\KhachHang;
+use App\Models\PhuPhi;
 use App\Models\Xe;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -55,8 +58,22 @@ class BookingController extends Controller
             $query->where('bookings.status', $request->status);
         }
 
-        $data = $query->get()->map(function ($row) {
-            return $this->formatBookingRow($row);
+        $rows = $query->get();
+        $bookingIds = $rows->pluck('id')->all();
+        $handoversByBooking = BienBanGiaoNhan::whereIn('booking_id', $bookingIds)->get()->keyBy('booking_id');
+        $surchargesByBooking = PhuPhi::whereIn('booking_id', $bookingIds)
+            ->where('trang_thai_thanh_toan', '!=', 'da_huy')
+            ->get()
+            ->groupBy('booking_id');
+        $reviewsByBooking = DanhGia::whereIn('booking_id', $bookingIds)->get()->keyBy('booking_id');
+
+        $data = $rows->map(function ($row) use ($handoversByBooking, $surchargesByBooking, $reviewsByBooking) {
+            return $this->formatBookingRow(
+                $row,
+                $handoversByBooking->get($row->id),
+                $surchargesByBooking->get($row->id),
+                $reviewsByBooking->get($row->id)
+            );
         });
 
         return response()->json([
@@ -570,8 +587,23 @@ class BookingController extends Controller
         }
     }
 
-    private function formatBookingRow(Booking $row): array
+    private function formatBookingRow(Booking $row, ?BienBanGiaoNhan $handover = null, $surcharges = null, ?DanhGia $review = null): array
     {
+        if ($handover === null && func_num_args() === 1) {
+            $handover = BienBanGiaoNhan::where('booking_id', $row->id)->first();
+        }
+        if ($surcharges === null && func_num_args() === 1) {
+            $surcharges = PhuPhi::where('booking_id', $row->id)
+                ->where('trang_thai_thanh_toan', '!=', 'da_huy')
+                ->get();
+        }
+        if ($review === null && func_num_args() === 1) {
+            $review = DanhGia::where('booking_id', $row->id)->first();
+        }
+        $surchargeCollection = $surcharges ?? collect();
+        $paidSurcharge = (float) $surchargeCollection->where('trang_thai_thanh_toan', 'da_thanh_toan')->sum('so_tien');
+        $unpaidSurcharge = (float) $surchargeCollection->where('trang_thai_thanh_toan', 'chua_thanh_toan')->sum('so_tien');
+
         $bankCode = (string) config('services.sepay.bank_code', 'MBBank');
         $accountNumber = (string) config('services.sepay.account_number', '6352083860228');
         $accountName = (string) config('services.sepay.account_name', 'NGUYEN LE MINH TUAN');
@@ -626,6 +658,29 @@ class BookingController extends Controller
                 'description' => $description,
                 'qr_url' => $qrUrl,
             ],
+            'handover_summary' => $handover ? [
+                'nv_xac_nhan_giao' => (bool) $handover->nv_xac_nhan_giao,
+                'kh_xac_nhan_nhan' => (bool) $handover->kh_xac_nhan_nhan,
+                'kh_yeu_cau_tra' => (bool) $handover->kh_yeu_cau_tra,
+                'da_kiem_tra_tra_xe' => (bool) $handover->da_kiem_tra_tra_xe,
+                'ket_luan_kiem_tra' => $handover->ket_luan_kiem_tra,
+                'so_gio_tre' => (int) $handover->so_gio_tre,
+            ] : null,
+            'surcharge_summary' => [
+                'count' => $surchargeCollection->count(),
+                'tong_phu_phi' => $paidSurcharge + $unpaidSurcharge,
+                'da_thanh_toan' => $paidSurcharge,
+                'chua_thanh_toan' => $unpaidSurcharge,
+            ],
+            'has_reviewed' => $review !== null,
+            'review' => $review ? [
+                'id' => $review->id,
+                'so_sao' => (int) $review->so_sao,
+                'noi_dung' => $review->noi_dung,
+                'phan_hoi' => $review->phan_hoi,
+                'ngay_phan_hoi' => $review->ngay_phan_hoi?->toISOString(),
+                'created_at' => $review->created_at?->toISOString(),
+            ] : null,
             'created_at' => $row->created_at?->toISOString(),
             'updated_at' => $row->updated_at?->toISOString(),
         ];
