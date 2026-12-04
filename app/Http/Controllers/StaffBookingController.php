@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BienBanGiaoNhan;
 use App\Models\Booking;
+use App\Models\PhuPhi;
 use App\Models\Xe;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -72,8 +74,20 @@ class StaffBookingController extends Controller
         $perPage = max(1, min(50, (int) ($request->per_page ?? 10)));
         $paginator = $query->paginate($perPage);
 
-        $items = collect($paginator->items())->map(function ($row) {
-            return $this->formatStaffRow($row);
+        $rows = collect($paginator->items());
+        $bookingIds = $rows->pluck('id')->all();
+        $handoversByBooking = BienBanGiaoNhan::whereIn('booking_id', $bookingIds)->get()->keyBy('booking_id');
+        $surchargesByBooking = PhuPhi::whereIn('booking_id', $bookingIds)
+            ->where('trang_thai_thanh_toan', '!=', 'da_huy')
+            ->get()
+            ->groupBy('booking_id');
+
+        $items = $rows->map(function ($row) use ($handoversByBooking, $surchargesByBooking) {
+            return $this->formatStaffRow(
+                $row,
+                $handoversByBooking->get($row->id),
+                $surchargesByBooking->get($row->id)
+            );
         })->values();
 
         $statusCounts = Booking::select('status', DB::raw('COUNT(*) as total'))
@@ -273,8 +287,20 @@ class StaffBookingController extends Controller
         }
     }
 
-    private function formatStaffRow(Booking $row): array
+    private function formatStaffRow(Booking $row, ?BienBanGiaoNhan $handover = null, $surcharges = null): array
     {
+        if ($handover === null && func_num_args() === 1) {
+            $handover = BienBanGiaoNhan::where('booking_id', $row->id)->first();
+        }
+        if ($surcharges === null && func_num_args() === 1) {
+            $surcharges = PhuPhi::where('booking_id', $row->id)
+                ->where('trang_thai_thanh_toan', '!=', 'da_huy')
+                ->get();
+        }
+        $surchargeCollection = $surcharges ?? collect();
+        $paidSurcharge = (float) $surchargeCollection->where('trang_thai_thanh_toan', 'da_thanh_toan')->sum('so_tien');
+        $unpaidSurcharge = (float) $surchargeCollection->where('trang_thai_thanh_toan', 'chua_thanh_toan')->sum('so_tien');
+
         $bankCode = (string) config('services.sepay.bank_code', 'MBBank');
         $accountNumber = (string) config('services.sepay.account_number', '6352083860228');
         $accountName = (string) config('services.sepay.account_name', 'NGUYEN LE MINH TUAN');
@@ -335,6 +361,20 @@ class StaffBookingController extends Controller
                 'amount' => $amount,
                 'description' => $description,
                 'qr_url' => $qrUrl,
+            ],
+            'handover_summary' => $handover ? [
+                'nv_xac_nhan_giao' => (bool) $handover->nv_xac_nhan_giao,
+                'kh_xac_nhan_nhan' => (bool) $handover->kh_xac_nhan_nhan,
+                'kh_yeu_cau_tra' => (bool) $handover->kh_yeu_cau_tra,
+                'da_kiem_tra_tra_xe' => (bool) $handover->da_kiem_tra_tra_xe,
+                'ket_luan_kiem_tra' => $handover->ket_luan_kiem_tra,
+                'so_gio_tre' => (int) $handover->so_gio_tre,
+            ] : null,
+            'surcharge_summary' => [
+                'count' => $surchargeCollection->count(),
+                'tong_phu_phi' => $paidSurcharge + $unpaidSurcharge,
+                'da_thanh_toan' => $paidSurcharge,
+                'chua_thanh_toan' => $unpaidSurcharge,
             ],
             'created_at' => $row->created_at?->toISOString(),
             'updated_at' => $row->updated_at?->toISOString(),
