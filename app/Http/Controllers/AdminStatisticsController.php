@@ -2,37 +2,22 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\HoSoXacThuc;
-use App\Models\TaiKhoan;
-use App\Models\Xe;
+use App\Services\AdminStatisticsService;
+use Illuminate\Http\Request;
 
+/**
+ * PB23 - Thống kê doanh thu, số lượng đơn thuê và tình trạng xe (Admin) - Phụ trách: Kiều Văn Quốc.
+ */
 class AdminStatisticsController extends Controller
 {
-    public function index()
+    public function __construct(private AdminStatisticsService $service)
     {
-        $data = [
-            'accounts' => [
-                'total' => TaiKhoan::count(),
-                'customers' => TaiKhoan::where('vaiTro', 'khach_hang')->count(),
-                'staff' => TaiKhoan::where('vaiTro', 'nhan_vien')->count(),
-                'admins' => TaiKhoan::where('vaiTro', 'admin')->count(),
-            ],
-            'profiles' => [
-                'total' => HoSoXacThuc::count(),
-                'pending' => HoSoXacThuc::where('trangThai', 'cho_duyet')->count(),
-                'approved' => HoSoXacThuc::where('trangThai', 'da_duyet')->count(),
-                'rejected' => HoSoXacThuc::where('trangThai', 'tu_choi')->count(),
-            ],
-            'vehicles' => [
-                'total' => Xe::count(),
-                'available' => Xe::where('tinhTrang', 'san_sang')->count(),
-                'rented' => Xe::where('tinhTrang', 'dang_thue')->count(),
-            ],
-        ];
+    }
 
-        return response()->json([
-            'status' => 1,
-            'data' => $data,
-        ], 200);
+    public function index(Request $request)
+    {
+        return $this->respond($this->service->getStatistics(
+            $request->only(['year', 'from_date', 'to_date'])
+        ));
     }
 }
