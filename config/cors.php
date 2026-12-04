@@ -5,7 +5,7 @@ return [
     'allowed_methods' => ['*'],
     'allowed_origins' => array_filter(explode(',', env(
         'CORS_ALLOWED_ORIGINS',
-        'https://cs403-g-frontend.vercel.app,http://localhost:5173',
+        'https://motorent-cs403g-nhom8.vercel.app,https://cs403-g-frontend.vercel.app,http://localhost:5173',
     ))),
     'allowed_origins_patterns' => [],
     'allowed_headers' => ['*'],
