@@ -41,4 +41,6 @@ COPY . .
 RUN chown -R www-data:www-data storage bootstrap/cache \
     && chmod -R ug+rwx storage bootstrap/cache
 
+EXPOSE 80
+
 CMD ["sh", "-c", "php artisan migrate --force && apache2-foreground"]
