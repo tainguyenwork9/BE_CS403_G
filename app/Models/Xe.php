@@ -36,4 +36,9 @@ class Xe extends Model
     {
         return $this->hasMany(Booking::class, 'car_id', 'maXe');
     }
+
+    public function danhGias(): HasMany
+    {
+        return $this->hasMany(DanhGia::class, 'car_id', 'maXe');
+    }
 }

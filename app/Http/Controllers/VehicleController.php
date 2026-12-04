@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DanhGia;
 use App\Models\Xe;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class VehicleController extends Controller
 {
@@ -33,8 +35,16 @@ class VehicleController extends Controller
             $query->where('giaThue', '<=', (float) $request->giaThue_max);
         }
 
-        $data = $query->orderBy('maXe', 'asc')->get()->map(function ($vehicle) {
-            return $this->formatVehicle($vehicle);
+        $vehicles = $query->orderBy('maXe', 'asc')->get();
+        $ratingMap = DanhGia::whereIn('car_id', $vehicles->pluck('maXe')->all())
+            ->where('trang_thai_hien_thi', true)
+            ->select('car_id', DB::raw('COUNT(*) as review_count'), DB::raw('AVG(so_sao) as avg_rating'))
+            ->groupBy('car_id')
+            ->get()
+            ->keyBy('car_id');
+
+        $data = $vehicles->map(function ($vehicle) use ($ratingMap) {
+            return $this->formatVehicle($vehicle, $ratingMap->get($vehicle->maXe));
         });
 
         return response()->json([
@@ -55,18 +65,27 @@ class VehicleController extends Controller
             ], 404);
         }
 
+        $rating = DanhGia::where('car_id', $vehicle->maXe)
+            ->where('trang_thai_hien_thi', true)
+            ->select(DB::raw('COUNT(*) as review_count'), DB::raw('AVG(so_sao) as avg_rating'))
+            ->first();
+
         return response()->json([
             'status' => 1,
-            'data' => $this->formatVehicle($vehicle),
+            'data' => $this->formatVehicle($vehicle, $rating),
             'message' => 'Lấy thông tin chi tiết xe thành công.',
         ], 200);
     }
 
-    private function formatVehicle(Xe $vehicle)
+    private function formatVehicle(Xe $vehicle, $rating = null)
     {
         $payload = $vehicle->toArray();
         $payload['maXe'] = 'MX' . str_pad((string) $vehicle->maXe, 3, '0', STR_PAD_LEFT);
         $payload['tinhTrang'] = $payload['tinhTrang'] === 'san_sang' ? 'Sẵn sàng' : $payload['tinhTrang'];
+        $payload['review_count'] = (int) ($rating->review_count ?? 0);
+        $payload['average_rating'] = ($rating && (int) ($rating->review_count ?? 0) > 0)
+            ? round((float) $rating->avg_rating, 1)
+            : 0.0;
 
         return $payload;
     }
