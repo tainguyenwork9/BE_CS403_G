@@ -8418,7 +8418,7 @@
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.2.4"
+        "php": "8.4.1"
     },
     "plugin-api-version": "2.9.0"
 }
