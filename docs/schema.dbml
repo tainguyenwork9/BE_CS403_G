@@ -1,6 +1,6 @@
 Project VehicleRental_BE {
   database_type: 'MySQL'
-  Note: 'Schema cơ sở dữ liệu hệ thống cho thuê xe & thanh toán tự động qua VietQR'
+  Note: 'Schema cơ sở dữ liệu hệ thống cho thuê xe MotoRent (Sprint 1 - Sprint 2 - Sprint 3)'
 }
 
 Table tai_khoans {
@@ -8,15 +8,15 @@ Table tai_khoans {
   tenDangNhap varchar(255) [unique, not null, note: 'Tên đăng nhập']
   matKhau varchar(255) [not null, note: 'Mật khẩu đã mã hóa']
   vaiTro varchar(255) [not null, default: 'khach_hang', note: 'Vai trò người dùng (khach_hang, nhan_vien, admin)']
-  trangThai boolean [not null, default: true, note: 'Trạng thái hoạt động']
+  trangThai boolean [not null, default: true, note: 'Trạng thái hoạt động (true: hoạt động, false: bị khóa)']
   created_at timestamp [null]
   updated_at timestamp [null]
 }
 
 Table khach_hangs {
   maKhachHang bigint [pk, increment, note: 'Khóa chính']
-  maTaiKhoan bigint [unique, not null, note: 'Liên kết 1-1 với tai_khoans']
-  hoTen varchar(255) [not null, note: 'Họ và tên khách hàng']
+  maTaiKhoan bigint [unique, not null, note: 'Liên kết 1-1 với tai_khoans (dùng lưu hồ sơ cho cả KH, NV và Admin)']
+  hoTen varchar(255) [not null, note: 'Họ và tên']
   ngaySinh date [null, note: 'Ngày sinh']
   soDienThoai varchar(255) [null, note: 'Số điện thoại']
   email varchar(255) [null, note: 'Địa chỉ email']
@@ -49,7 +49,7 @@ Table xes {
   namSanXuat year [not null, note: 'Năm sản xuất (cast integer)']
   giaThue double [not null, note: 'Giá thuê xe theo ngày']
   loaiXe varchar(255) [not null, note: 'Loại xe']
-  tinhTrang varchar(255) [not null, default: 'san_sang', note: 'Tình trạng xe (san_sang, dang_thue, bao_tri, ...)']
+  tinhTrang varchar(255) [not null, default: 'san_sang', note: 'Tình trạng xe (san_sang, dang_thue, bao_tri)']
   hinhAnh varchar(255) [null, note: 'Đường dẫn hình ảnh xe']
   created_at timestamp [null]
   updated_at timestamp [null]
@@ -62,9 +62,9 @@ Table bookings {
   start_date datetime [not null, note: 'Thời gian bắt đầu thuê']
   end_date datetime [not null, note: 'Thời gian kết thúc thuê']
   options json [null, note: 'Các tùy chọn đi kèm khi thuê xe']
-  total_amount double [not null, note: 'Tổng số tiền cần thanh toán (AMOUNT)']
+  total_amount double [not null, note: 'Tổng số tiền thuê cơ bản + options']
   status varchar(50) [not null, default: 'PENDING_PAYMENT', note: 'Trạng thái đơn: PENDING_PAYMENT, PAID, CONFIRMED, IN_PROGRESS, COMPLETED, PAYMENT_MISMATCH, CANCELLED, EXPIRED']
-  transfer_code varchar(100) [unique, not null, note: 'Mã nội dung chuyển khoản duy nhất (DESCRIPTION), VD: THUEXE_{id}']
+  transfer_code varchar(100) [unique, not null, note: 'Mã nội dung chuyển khoản duy nhất, VD: THUEXE{id}']
   expires_at timestamp [null, note: 'Thời điểm hết hạn thanh toán (Countdown 5 phút)']
   ghi_chu text [null, note: 'Ghi chú hủy đơn / mức hoàn tiền dự kiến / ghi chú nhân viên vận hành']
   created_at timestamp [null]
@@ -78,7 +78,68 @@ Table payment_transactions {
   bank_trans_id varchar(255) [unique, not null, note: 'Mã giao dịch ngân hàng (chống trùng lặp webhook / Idempotency)']
   trans_description text [null, note: 'Nội dung chuyển khoản từ ngân hàng']
   status varchar(50) [not null, default: 'SUCCESS', note: 'Trạng thái giao dịch: SUCCESS, PAYMENT_MISMATCH, UNMATCHED']
-  raw_payload json [null, note: 'Dữ liệu gốc từ cổng webhook (SePay/Casso)']
+  raw_payload json [null, note: 'Dữ liệu gốc từ cổng webhook / SePay']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+// --- CÁC BẢNG MỞ RỘNG SPRINT 3 (PB14 - PB19) ---
+
+Table bien_ban_giao_nhans {
+  id bigint [pk, increment, note: 'Khóa chính biên bản giao nhận & kiểm tra xe (PB14, PB15, PB16)']
+  booking_id bigint [unique, not null, note: 'Liên kết 1-1 với bookings.id']
+  nhan_vien_giao_id bigint [null, note: 'Nhân viên lập biên bản bàn giao lúc nhận xe']
+  so_km_nhan integer [null, note: 'Số ODO (km) lúc giao xe']
+  muc_xang_nhan varchar(50) [null, note: 'Mức nhiên liệu lúc giao (100%, 75%, 50%, 25%)']
+  phu_kien_giao json [null, note: 'Danh sách phụ kiện bàn giao (mũ bảo hiểm, áo mưa, giấy tờ)']
+  tinh_trang_nhan text [null, note: 'Ghi chú ngoại quan / trầy xước sẵn có khi giao']
+  hinh_anh_nhan varchar(255) [null, note: 'Ảnh chụp hiện trạng xe lúc giao']
+  nv_xac_nhan_giao boolean [not null, default: false, note: 'Nhân viên xác nhận đã giao xe']
+  kh_xac_nhan_nhan boolean [not null, default: false, note: 'Khách hàng xác nhận đã nhận xe']
+  thoi_gian_nhan_thuc_te datetime [null, note: 'Thời điểm hoàn tất bàn giao -> chuyển đơn sang IN_PROGRESS']
+  kh_yeu_cau_tra boolean [not null, default: false, note: 'Khách hàng gửi thông báo trả xe (PB15)']
+  thoi_gian_yeu_cau_tra datetime [null, note: 'Thời điểm khách bấm yêu cầu trả xe']
+  nhan_vien_nhan_tra_id bigint [null, note: 'Nhân viên kiểm tra tình trạng xe khi trả (PB16)']
+  thoi_gian_tra_thuc_te datetime [null, note: 'Thời điểm trả xe thực tế tại quầy']
+  so_gio_tre integer [not null, default: 0, note: 'Số giờ trả xe trễ so với end_date (miễn phí 30 phút đầu)']
+  so_km_tra integer [null, note: 'Số ODO (km) lúc trả xe']
+  muc_xang_tra varchar(50) [null, note: 'Mức nhiên liệu lúc trả xe']
+  phu_kien_tra_du boolean [not null, default: true, note: 'Đã hoàn trả đủ phụ kiện đi kèm hay chưa']
+  tinh_trang_tra text [null, note: 'Kết quả kiểm tra ngoại quan / kỹ thuật khi trả xe']
+  hinh_anh_tra varchar(255) [null, note: 'Ảnh chụp hiện trạng lúc trả (nếu có hư hỏng)']
+  ket_luan_kiem_tra varchar(50) [null, note: 'binh_thuong | phat_sinh_phu_phi | hu_hong_can_bao_tri']
+  da_kiem_tra_tra_xe boolean [not null, default: false, note: 'Nhân viên đã hoàn tất bước kiểm tra trả xe']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table phu_phis {
+  id bigint [pk, increment, note: 'Khóa chính khoản phụ phí phát sinh (PB17)']
+  booking_id bigint [not null, note: 'Đơn đặt xe phát sinh phụ phí (bookings.id)']
+  nhan_vien_id bigint [null, note: 'Nhân viên ghi nhận phụ phí']
+  loai_phu_phi varchar(50) [not null, note: 'qua_gio | thieu_xang | hu_hong | ve_sinh | vi_pham_hop_dong | khac']
+  ten_phu_phi varchar(255) [not null, note: 'Tên khoản phụ phí hiển thị']
+  so_tien double [not null, note: 'Số tiền phụ phí (> 0)']
+  ghi_chu text [null, note: 'Chi tiết vi phạm / hạng mục đền bù']
+  phuong_thuc_thanh_toan varchar(50) [null, note: 'tien_mat | chuyen_khoan_qr']
+  ma_chuyen_khoan varchar(100) [null, note: 'Mã nội dung VietQR phụ phí, VD: PHUPHI{booking_id}']
+  trang_thai_thanh_toan varchar(50) [not null, default: 'chua_thanh_toan', note: 'chua_thanh_toan | da_thanh_toan | da_huy']
+  thoi_gian_thanh_toan datetime [null, note: 'Thời điểm thu phụ phí thành công']
+  created_at timestamp [null]
+  updated_at timestamp [null]
+}
+
+Table danh_gias {
+  id bigint [pk, increment, note: 'Khóa chính đánh giá chất lượng dịch vụ (PB18, PB19)']
+  booking_id bigint [unique, not null, note: 'Liên kết 1-1 với bookings.id (chỉ đánh giá khi COMPLETED)']
+  user_id bigint [not null, note: 'Khách hàng gửi đánh giá']
+  car_id bigint [not null, note: 'Xe được đánh giá']
+  so_sao integer [not null, note: 'Điểm sao từ 1 đến 5']
+  noi_dung text [null, note: 'Nhận xét của khách hàng']
+  phan_hoi text [null, note: 'Phản hồi từ nhân viên vận hành (PB19)']
+  nhan_vien_phan_hoi_id bigint [null, note: 'Nhân viên viết phản hồi']
+  ngay_phan_hoi datetime [null, note: 'Thời điểm phản hồi đánh giá']
+  trang_thai_hien_thi boolean [not null, default: true, note: 'Hiển thị công khai trên trang chi tiết xe']
   created_at timestamp [null]
   updated_at timestamp [null]
 }
@@ -100,3 +161,12 @@ Ref: ho_so_xac_thucs.maKhachHang > khach_hangs.maKhachHang [delete: cascade]
 Ref: bookings.user_id > tai_khoans.maTaiKhoan [delete: cascade]
 Ref: bookings.car_id > xes.maXe [delete: cascade]
 Ref: payment_transactions.booking_id > bookings.id [delete: set null]
+Ref: bien_ban_giao_nhans.booking_id - bookings.id [delete: cascade]
+Ref: bien_ban_giao_nhans.nhan_vien_giao_id > tai_khoans.maTaiKhoan [delete: set null]
+Ref: bien_ban_giao_nhans.nhan_vien_nhan_tra_id > tai_khoans.maTaiKhoan [delete: set null]
+Ref: phu_phis.booking_id > bookings.id [delete: cascade]
+Ref: phu_phis.nhan_vien_id > tai_khoans.maTaiKhoan [delete: set null]
+Ref: danh_gias.booking_id - bookings.id [delete: cascade]
+Ref: danh_gias.user_id > tai_khoans.maTaiKhoan [delete: cascade]
+Ref: danh_gias.car_id > xes.maXe [delete: cascade]
+Ref: danh_gias.nhan_vien_phan_hoi_id > tai_khoans.maTaiKhoan [delete: set null]
