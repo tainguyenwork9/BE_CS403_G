@@ -15,9 +15,17 @@ class EnsureRole
     {
         $user = $request->user();
 
-        if (! $user || ! in_array($user->vaiTro, $roles, true)) {
+        if (! $user || ! $user->trangThai) {
             return response()->json([
-                'status' => 0,
+                'status' => false,
+                'message' => 'Tài khoản của bạn đã bị khóa hoặc không hợp lệ.',
+                'data' => null,
+            ], 403);
+        }
+
+        if (! in_array($user->vaiTro, $roles, true)) {
+            return response()->json([
+                'status' => false,
                 'message' => 'Bạn không có quyền truy cập.',
                 'data' => null,
             ], 403);
